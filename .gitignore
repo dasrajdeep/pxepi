@@ -1,0 +1,6 @@
+keys/
+images/
+tftp/
+imds/
+
+*.leases*

@@ -10,6 +10,7 @@ EXPORTS_FILE="/etc/exports"
 EXPORT_LINE="/nfs/pi4root 192.168.2.0/24(rw,sync,no_subtree_check,no_root_squash)"
 TFTP_ROOT="$(pwd)/tftp"
 SEED_SRC_DIR="$(pwd)/imds/cloud-init"
+PROVISIONER_SRC="$(pwd)/pi-provision-sd.sh"
 
 if [[ -z "$SRC_ROOTFS" ]]; then
   echo "Usage: $0 <mounted-rootfs-path>"
@@ -61,6 +62,30 @@ datasource:
 EOF
 else
   echo "Warning: cloud-init seed files not found in $SEED_SRC_DIR"
+fi
+
+echo "Installing optional one-shot SD provisioner service ..."
+if [[ -f "$PROVISIONER_SRC" ]]; then
+  sudo install -D -m 0755 "$PROVISIONER_SRC" "$DST_ROOTFS/usr/local/sbin/pi-provision-sd.sh"
+  sudo mkdir -p "$DST_ROOTFS/etc/systemd/system/multi-user.target.wants"
+  cat <<'EOF' | sudo tee "$DST_ROOTFS/etc/systemd/system/pi-provision-sd.service" >/dev/null
+[Unit]
+Description=One-shot SD provisioning from network root
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pi-provision-sd.sh
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  sudo ln -sf ../pi-provision-sd.service "$DST_ROOTFS/etc/systemd/system/multi-user.target.wants/pi-provision-sd.service"
+else
+  echo "Warning: $PROVISIONER_SRC not found; skipping SD provisioner install."
 fi
 
 echo "Adjusting fstab for netboot rootfs ..."

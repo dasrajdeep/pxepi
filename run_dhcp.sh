@@ -3,7 +3,7 @@
 set -euo pipefail
 
 IFACE="${1:-eno1}"
-SERVER_CIDR="${2:-192.168.2.10/24}"
+SERVER_CIDR="${2:-192.168.2.10/16}"
 
 ensure_ip() {
 	sudo ip link set "$IFACE" up
